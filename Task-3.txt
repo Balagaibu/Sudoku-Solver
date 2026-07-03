@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task 03 - Advanced Sudoku Solver & Game</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.9); /* Translucent background to reveal the image */
+            --accent-blue: #3b82f6;
+            --accent-teal: #14b8a6;
+            --accent-red: #f43f5e;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+            --cell-clue: #e2e8f0;
+            --cell-solve: #2dd4bf;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            /* Added high-resolution dark abstract background image with a linear-gradient dark overlay */
+            background-image: linear-gradient(rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.82)), 
+                              url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            backdrop-filter: blur(12px); /* Frosted glass effect */
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+            max-width: 520px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .task-tag {
+            display: inline-block;
+            border: 2px solid var(--accent-red);
+            color: var(--accent-red);
+            padding: 4px 12px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin: 0 0 5px 0;
+            letter-spacing: 0.5px;
+        }
+
+        p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin: 0 0 15px 0;
+        }
+
+        /* Top controls */
+        .top-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+
+        .difficulty-select {
+            background-color: #0f172a;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .timer {
+            font-family: monospace;
+            font-size: 1.1rem;
+            background-color: #0f172a;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            color: var(--accent-teal);
+        }
+
+        /* Sudoku Grid */
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 45px);
+            grid-template-rows: repeat(9, 45px);
+            justify-content: center;
+            margin: 0 auto 15px auto;
+            border: 3px solid var(--text-primary);
+            background-color: var(--border-color);
+            width: max-content;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .sudoku-cell {
+            width: 45px;
+            height: 45px;
+            background-color: #1e293b;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: normal;
+            box-sizing: border-box;
+            outline: none;
+            transition: all 0.15s ease;
+        }
+
+        /* Focused Cell */
+        .sudoku-cell:focus {
+            background-color: #334155;
+        }
+
+        /* Clue (Initial) Numbers */
+        .clue-cell {
+            background-color: #0f172a;
+            color: var(--cell-clue);
+            font-weight: bold;
+        }
+
+        /* Solution Cells */
+        .solved-cell {
+            color: var(--cell-solve) !important;
+            font-weight: bold;
+        }
+
+        /* Visualizer active testing cell */
+        .testing-cell {
+            background-color: rgba(59, 130, 246, 0.3) !important;
+        }
+
+        /* Conflict (Error) highlighting */
+        .conflict-cell {
+            background-color: rgba(244, 63, 94, 0.2) !important;
+            color: var(--accent-red) !important;
+        }
+
+        /* Visualization speed slider area */
+        .slider-group {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .slider-group input {
+            cursor: pointer;
+            accent-color: var(--accent-blue);
+        }
+
+        /* Buttons layout */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background-color: var(--accent-blue);
+            color: #ffffff;
+            border: none;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #2563eb;
+            transform: translateY(-1px);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: #475569;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background-color: #334155;
+        }
+
+        .btn-visualize {
+            background-color: var(--accent-teal);
+        }
+        .btn-visualize:hover:not(:disabled) {
+            background-color: #0d9488;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            min-height: 24px;
+        }
+
+        .error { color: var(--accent-red); }
+        .success { color: var(--accent-teal); }
+        .info { color: var(--accent-blue); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="task-tag">TASK 03</div>
+    <h1>Sudoku Solver</h1>
+    <p>Solve automatically, visualize backtracking, or try manual play.</p>
+
+    <!-- Top Controls: Difficulty and Timer -->
+    <div class="top-controls">
+        <select id="difficulty" class="difficulty-select" onchange="loadPresetPuzzle()">
+            <option value="" disabled selected>Select Difficulty</option>
+            <option value="easy">Easy Puzzle</option>
+            <option value="medium">Medium Puzzle</option>
+            <option value="hard">Hard Puzzle</option>
+        </select>
+        <div id="timer" class="timer">00:00</div>
+    </div>
+
+    <!-- The 9x9 Grid -->
+    <div id="sudoku-grid" class="sudoku-grid"></div>
+
+    <!-- Visualizer Speed Slider -->
+    <div class="slider-group">
+        <label for="speed-slider">Visualization Delay:</label>
+        <input type="range" id="speed-slider" min="1" max="150" value="30">
+        <span id="speed-val">30ms</span>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="btn-group">
+        <button id="btn-solve" onclick="solveInstant()">Instant Solve</button>
+        <button id="btn-visualize" class="btn-visualize" onclick="solveAnimated()">Visualize Solve</button>
+        <button id="btn-check" class="btn-secondary" onclick="checkPlayerSolution()">Check Progress</button>
+        <button id="btn-clear" class="btn-secondary" onclick="resetBoard()">Clear</button>
+    </div>
+
+    <div id="message"></div>
+</div>
+
+<script>
+    const gridContainer = document.getElementById('sudoku-grid');
+    const messageEl = document.getElementById('message');
+    const timerEl = document.getElementById('timer');
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+    
+    let isSolving = false; 
+    let cancelSolving = false;
+    let timerInterval = null;
+    let secondsElapsed = 0;
+
+    const presets = {
+        easy: [
+            [5, 3, 0, 0, 7, 0, 0, 0, 0],
+            [6, 0, 0, 1, 9, 5, 0, 0, 0],
+            [0, 9, 8, 0, 0, 0, 0, 6, 0],
+            [8, 0, 0, 0, 6, 0, 0, 0, 3],
+            [4, 0, 0, 8, 0, 3, 0, 0, 1],
+            [7, 0, 0, 0, 2, 0, 0, 0, 6],
+            [0, 6, 0, 0, 0, 0, 2, 8, 0],
+            [0, 0, 0, 4, 1, 9, 0, 0, 5],
+            [0, 0, 0, 0, 8, 0, 0, 7, 9]
+        ],
+        medium: [
+            [0, 0, 0, 6, 0, 0, 4, 0, 0],
+            [7, 0, 0, 0, 0, 3, 6, 0, 0],
+            [0, 0, 0, 0, 9, 1, 0, 8, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 5, 0, 1, 8, 0, 0, 0, 3],
+            [0, 0, 0, 3, 0, 6, 0, 4, 5],
+            [0, 4, 0, 2, 0, 0, 0, 6, 0],
+            [9, 0, 3, 0, 0, 0, 0, 0, 0],
+            [0, 2, 0, 0, 0, 0, 1, 0, 0]
+        ],
+        hard: [
+            [0, 2, 0, 6, 0, 8, 0, 0, 0],
+            [5, 8, 0, 0, 0, 9, 7, 0, 0],
+            [0, 0, 0, 0, 4, 0, 0, 0, 0],
+            [3, 7, 0, 0, 0, 0, 5, 0, 0],
+            [6, 0, 0, 0, 0, 0, 0, 0, 4],
+            [0, 0, 8, 0, 0, 0, 0, 1, 3],
+            [0, 0, 0, 0, 2, 0, 0, 0, 0],
+            [0, 0, 9, 8, 0, 0, 0, 3, 6],
+            [0, 0, 0, 3, 0, 6, 0, 9, 0]
+        ]
+    };
+
+    // Initialize Grid Elements
+    function createGrid() {
+        gridContainer.innerHTML = '';
+        for (let i = 0; i < 81; i++) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 1;
+            input.className = 'sudoku-cell';
+            
+            const row = Math.floor(i / 9);
+            const col = i % 9;
+            
+            // Highlight subgrids using borders
+            if (col === 2 || col === 5) input.style.borderRight = '3px solid var(--text-primary)';
+            if (row === 2 || row === 5) input.style.borderBottom = '3px solid var(--text-primary)';
+
+            // Clean inputs & trigger real-time error checking
+            input.addEventListener('input', (e) => {
+                if (!/^[1-9]$/.test(e.target.value)) {
+                    e.target.value = '';
+                }
+                highlightConflicts();
+            });
+
+            gridContainer.appendChild(input);
+        }
+    }
+
+    // Timer Implementation
+    function startTimer() {
+        stopTimer();
+        secondsElapsed = 0;
+        timerInterval = setInterval(() => {
+            secondsElapsed++;
+            const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+            const secs = String(secondsElapsed % 60).padStart(2, '0');
+            timerEl.textContent = `${mins}:${secs}`;
+        }, 1000);
+    }
+
+    function stopTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+    }
+
+    // Speed Slider Monitor
+    speedSlider.addEventListener('input', () => {
+        speedVal.textContent = `${speedSlider.value}ms`;
+    });
+
+    // Extract inputs into a 2D Array
+    function getBoardState() {
+        const inputs = document.querySelectorAll('.sudoku-cell');
+        const board = [];
+        for (let r = 0; r < 9; r++) {
+            const row = [];
+            for (let c = 0; c < 9; c++) {
+                const val = inputs[r * 9 + c].value;
+                row.push(val === '' ? 0 : parseInt(val, 10));
+            }
+            board.push(row);
+        }
+        return board;
+    }
+
+    // Validate a potential move against standard rules
+    function isValid(board, row, col, num) {
+        for (let x = 0; x < 9; x++) {
+            if (board[row][x] === num && x !== col) return false;
+            if (board[x][col] === num && x !== row) return false;
+        }
+        
+        const startRow = row - (row % 3);
+        const startCol = col - (col % 3);
+        for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 3; c++) {
+                if (board[r + startRow][c + startCol] === num && (r + startRow !== row || c + startCol !== col)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // Perform live scanning for conflicts
+    function highlightConflicts() {
+        const board = getBoardState();
+        const inputs = document.querySelectorAll('.sudoku-cell');
+        
+        // Remove previous conflict styling
+        inputs.forEach(input => input.classList.remove('conflict-cell'));
+
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (board[r][c] !== 0) {
+                    if (!isValid(board, r, c, board[r][c])) {
+                        inputs[r * 9 + c].classList.add('conflict-cell');
+                    }
+                }
+            }
+        }
+    }
+
+    // Populate UI with Preset configurations
+    function loadPresetPuzzle() {
+        if (isSolving) return;
+        const level = document.getElementById('difficulty').value;
+        if (!presets[level]) return;
+
+        const board = presets[level];
+        const inputs = document.querySelectorAll('.sudoku-cell');
+        
+        clearGridStyles();
+
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                const idx = r * 9 + c;
+                if (board[r][c] !== 0) {
+                    inputs[idx].value = board[r][c];
+                    inputs[idx].classList.add('clue-cell');
+                    inputs[idx].readOnly = true; // Lock initial numbers
+                } else {
+                    inputs[idx].value = '';
+                    inputs[idx].classList.remove('clue-cell');
+                    inputs[idx].readOnly = false;
+                }
+            }
+        }
+        messageEl.textContent = "Preset Loaded. Start playing or run automated solving!";
+        messageEl.className = "info";
+        startTimer();
+    }
+
+    function clearGridStyles() {
+        const inputs = document.querySelectorAll('.sudoku-cell');
+        inputs.forEach(input => {
+            input.classList.remove('solved-cell', 'testing-cell', 'conflict-cell', 'clue-cell');
+            input.readOnly = false;
+        });
+    }
+
+    function resetBoard() {
+        if (isSolving) {
+            cancelSolving = true;
+            return;
+        }
+        const inputs = document.querySelectorAll('.sudoku-cell');
+        inputs.forEach(input => {
+            input.value = '';
+            input.readOnly = false;
+        });
+        clearGridStyles();
+        document.getElementById('difficulty').value = "";
+        messageEl.textContent = "";
+        stopTimer();
+        timerEl.textContent = "00:00";
+    }
+
+    // Check if player solved the puzzle manually
+    function checkPlayerSolution() {
+        const board = getBoardState();
+        let complete = true;
+
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (board[r][c] === 0) {
+                    complete = false;
+                } else if (!isValid(board, r, c, board[r][c])) {
+                    messageEl.textContent = "There are errors or conflicts present on your board.";
+                    messageEl.className = "error";
+                    highlightConflicts();
+                    return;
+                }
+            }
+        }
+
+        if (complete) {
+            stopTimer();
+            messageEl.textContent = `Excellent! You successfully completed the puzzle in ${timerEl.textContent}!`;
+            messageEl.className = "success";
+        } else {
+            messageEl.textContent = "Everything looks valid so far! Keep going.";
+            messageEl.className = "info";
+        }
+    }
+
+    // Toggle UI accessibility during computation tasks
+    function toggleControls(disabled) {
+        isSolving = disabled;
+        document.getElementById('btn-solve').disabled = disabled;
+        document.getElementById('difficulty').disabled = disabled;
+        document.getElementById('btn-check').disabled = disabled;
+        
+        const visualizeBtn = document.getElementById('btn-visualize');
+        if (disabled) {
+            visualizeBtn.textContent = "Stop Visualizer";
+            visualizeBtn.classList.add('btn-secondary');
+        } else {
+            visualizeBtn.textContent = "Visualize Solve";
+            visualizeBtn.classList.remove('btn-secondary');
+        }
+
+        document.querySelectorAll('.sudoku-cell').forEach(input => {
+            if (!input.classList.contains('clue-cell')) {
+                input.readOnly = disabled;
+            }
+        });
+    }
+
+    // Standard Instant solver (Backtracking)
+    function solveSync(board) {
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (board[r][c] === 0) {
+                    for (let val = 1; val <= 9; val++) {
+                        if (isValid(board, r, c, val)) {
+                            board[r][c] = val;
+                            if (solveSync(board)) return true;
+                            board[r][c] = 0;
+                        }
+                    }
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    function solveInstant() {
+        messageEl.textContent = '';
+        const board = getBoardState();
+
+        // Validation scan
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (board[r][c] !== 0 && !isValid(board, r, c, board[r][c])) {
+                    messageEl.textContent = "Cannot solve. Starting inputs contain conflicts.";
+                    messageEl.className = "error";
+                    highlightConflicts();
+                    return;
+                }
+            }
+        }
+
+        const original = board.map(row => [...row]);
+        stopTimer();
+
+        if (solveSync(board)) {
+            const inputs = document.querySelectorAll('.sudoku-cell');
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const idx = r * 9 + c;
+                    inputs[idx].value = board[r][c];
+                    if (original[r][c] === 0) {
+                        inputs[idx].classList.add('solved-cell');
+                    }
+                }
+            }
+            messageEl.textContent = "Solved instantly.";
+            messageEl.className = "success";
+        } else {
+            messageEl.textContent = "This puzzle configuration cannot be solved.";
+            messageEl.className = "error";
+        }
+    }
+
+    // Async sleep utility
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Visual backtracking solver
+    async function solveBacktrackVisual(board) {
+        if (cancelSolving) return false;
+
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (board[r][c] === 0) {
+                    const idx = r * 9 + c;
+                    const el = gridContainer.children[idx];
+
+                    for (let val = 1; val <= 9; val++) {
+                        if (cancelSolving) return false;
+
+                        if (isValid(board, r, c, val)) {
+                            board[r][c] = val;
+                            el.value = val;
+                            el.classList.add('testing-cell');
+
+                            const delay = parseInt(speedSlider.value, 10);
+                            await sleep(delay);
+
+                            el.classList.remove('testing-cell');
+
+                            if (await solveBacktrackVisual(board)) {
+                                return true;
+                            }
+
+                            board[r][c] = 0;
+                            el.value = '';
+                        }
+                    }
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // UI Trigger for Visualizer
+    async function solveAnimated() {
+        if (isSolving) {
+            cancelSolving = true;
+            return;
+        }
+
+        const board = getBoardState();
+        
+        // Validation check before starting
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (board[r][c] !== 0 && !isValid(board, r, c, board[r][c])) {
+                    messageEl.textContent = "Cannot visualize. Starting inputs contain conflicts.";
+                    messageEl.className = "error";
+                    highlightConflicts();
+                    return;
+                }
+            }
+        }
+
+        toggleControls(true);
+        cancelSolving = false;
+        stopTimer();
+        messageEl.textContent = "Visualizing the algorithm's decisions...";
+        messageEl.className = "info";
+
+        const original = board.map(row => [...row]);
+        const success = await solveBacktrackVisual(board);
+
+        toggleControls(false);
+
+        if (cancelSolving) {
+            resetBoard();
+            messageEl.textContent = "Visualization stopped.";
+            messageEl.className = "info";
+            cancelSolving = false;
+            return;
+        }
+
+        if (success) {
+            const inputs = document.querySelectorAll('.sudoku-cell');
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const idx = r * 9 + c;
+                    if (original[r][c] === 0) {
+                        inputs[idx].classList.add('solved-cell');
+                    }
+                }
+            }
+            messageEl.textContent = "Puzzle visualized successfully!";
+            messageEl.className = "success";
+        } else {
+            messageEl.textContent = "No solution found for this board state.";
+            messageEl.className = "error";
+        }
+    }
+
+    createGrid();
+</script>
+
+</body>
+</html>
